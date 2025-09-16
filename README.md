@@ -1,4 +1,4 @@
-# Bug Report: Quarkus AWS Lambda API Gateway v2 - Multiple Set-Cookie Headers Not Handled Correctly
+# [Bug Report #50075: Quarkus AWS Lambda API Gateway v2 - Multiple Set-Cookie Headers Not Handled Correctly](https://github.com/quarkusio/quarkus/issues/50075)
 
 ## Summary
 
@@ -44,6 +44,8 @@ The response from [PingController](src/main/java/com/cwiakalski/example/bug/Ping
 }
 ```
 
+As a result, when deployed to AWS, browsers do not set multiple cookies correctly if more than one is present.
+
 ## Expected Behavior
 
 The response should use the `cookies` array field as per [API Gateway v2 Lambda integration](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html), with each cookie as a separate entry:
@@ -65,7 +67,7 @@ The response should use the `cookies` array field as per [API Gateway v2 Lambda 
 }
 ```
 
-As a result, when deployed to AWS, browsers do not set multiple cookies correctly if more than one is present.
+With this format, browsers correctly set multiple cookies.
 
 ## Root Cause Analysis
 
