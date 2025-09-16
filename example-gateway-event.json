@@ -1,0 +1,34 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /ping/hello",
+  "rawPath": "/ping/hello",
+  "rawQueryString": "",
+  "headers": {
+    "content-type": "application/json",
+    "accept": "*/*",
+    "host": "example.execute-api.us-east-1.amazonaws.com",
+    "user-agent": "PostmanRuntime/7.28.4",
+    "x-forwarded-for": "192.0.2.1",
+    "x-forwarded-proto": "https"
+  },
+  "requestContext": {
+    "accountId": "123456789012",
+    "apiId": "abc123def4",
+    "domainName": "example.execute-api.us-east-1.amazonaws.com",
+    "domainPrefix": "example",
+    "http": {
+      "method": "GET",
+      "path": "/ping/hello",
+      "protocol": "HTTP/1.1",
+      "sourceIp": "192.0.2.1",
+      "userAgent": "PostmanRuntime/7.28.4"
+    },
+    "requestId": "c1234567-d890-1234-efgh-56789ijklmn0",
+    "routeKey": "GET /ping/hello",
+    "stage": "$default",
+    "time": "31/Mar/2025:15:30:00 +0000",
+    "timeEpoch": 1743435000000
+  },
+  "body": null,
+  "isBase64Encoded": false
+}
