@@ -1,34 +1,33 @@
-# quarkus-aws-lambda-gateway-v2-without-cookies
+# Bug Report: Quarkus AWS Lambda API Gateway v2 - Multiple Set-Cookie Headers Not Handled Correctly
 
-This is an example project demonstrating the issue with cookies when using Quarkus as AWS Lambda with API Gateway v2.
+## Summary
 
-## How to reproduce
+When using Quarkus as an AWS Lambda handler behind API Gateway v2, multiple `Set-Cookie` headers are incorrectly merged into a single header in the Lambda response. This causes browsers to fail to set multiple cookies as expected, breaking applications that rely on more than one cookie.
 
-First build lambda function:
+## Steps to Reproduce
 
-```shell
-./gradlew build -Dquarkus.package.jar.enabled=true -Dquarkus.package.jar.type=legacy-jar -Dquarkus.native.enabled=false
-```
+1. **Build the Lambda function:**
 
-Then locally invoke lambda function:
+   ```shell
+   ./gradlew build -Dquarkus.package.jar.enabled=true -Dquarkus.package.jar.type=legacy-jar -Dquarkus.native.enabled=false
+   ```
 
-```shell
-sam local invoke --template ./build/sam.jvm.yaml -e ./example-gateway-event.json
-```
+2. **Invoke the Lambda function locally:**
 
-To debug it call
+   ```shell
+   sam local invoke --template ./build/sam.jvm.yaml -e ./example-gateway-event.json
+   ```
 
-```shell
-sam local invoke --template ./build/sam.jvm.yaml -e ./example-gateway-event.json --debug-port 5858 
-```
+3. **(Optional) Debug:**
 
-And then connect from your IDE to localhost:5858
+   ```shell
+   sam local invoke --template ./build/sam.jvm.yaml -e ./example-gateway-event.json --debug-port 5858 
+   ```
+   Then connect your IDE to `localhost:5858`.
 
-## Actual output
+## Actual Behavior
 
-Response is produced from [PingController](src/main/java/com/cwiakalski/example/bug/PingController.java)
-
-Actual output contains cookies merged into single header:
+The response from [PingController](src/main/java/com/cwiakalski/example/bug/PingController.java) merges all cookies into a single `Set-Cookie` header:
 
 ```json
 {
@@ -45,14 +44,9 @@ Actual output contains cookies merged into single header:
 }
 ```
 
-## Expected output
+## Expected Behavior
 
-Expected output should contain cookies in dedicated `cookies` array.
-See
-
-- Discussion about returning multiple cookies: https://stackoverflow.com/a/73615532
-- Payload v2
-  structure https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html
+The response should use the `cookies` array field as per [API Gateway v2 Lambda integration](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html), with each cookie as a separate entry:
 
 ```json
 {
@@ -71,24 +65,20 @@ See
 }
 ```
 
-As a result when Lambda is deployed to AWS and called via API Gateway v2 the cookies are not set in browser correctly if
-there is more than one cookie.
+As a result, when deployed to AWS, browsers do not set multiple cookies correctly if more than one is present.
 
-## Bug reason and fix
+## Root Cause Analysis
 
-The bug is caused by logic implemented
-in [LambdaHttpHandler](https://github.com/quarkusio/quarkus/blob/71b94dd392f01194fa6a9b9d4bad28f2527cccc4/extensions/amazon-lambda-http/runtime/src/main/java/io/quarkus/amazon/lambda/http/LambdaHttpHandler.java#L112).
+The bug is caused by the following logic in [LambdaHttpHandler](https://github.com/quarkusio/quarkus/blob/71b94dd392f01194fa6a9b9d4bad28f2527cccc4/extensions/amazon-lambda-http/runtime/src/main/java/io/quarkus/amazon/lambda/http/LambdaHttpHandler.java#L112):
 
 ```java
- // Handle cookies separately to preserve commas in the header values
+// Handle cookies separately to preserve commas in the header values
 @Override
 public void handleMessage(Object msg) {
     try {
-        //log.info("Got message: " + msg.getClass().getName());
-
+        // ...existing code...
         if (msg instanceof HttpResponse res) {
             responseBuilder.setStatusCode(res.status().code());
-
             final Map<String, String> headers = new HashMap<>();
             responseBuilder.setHeaders(headers);
             for (String name : res.headers().names()) {
@@ -101,23 +91,30 @@ public void handleMessage(Object msg) {
                     responseBuilder.setCookies(allForName);
                     continue;
                 }
-                //...
+                // ...
             }
         }
     }
 }
 ```
 
-Unfortunately in the lambda runtime context the `msg` is of type `io.vertx.core.http.impl.AssembledFullHttpResponse`
-that has headers as instance of `io.vertx.core.http.impl.headers.HeadersMultiMap`
-that is case insensitive and apparently converts all the headers names to Camel-Kebab-Case.
-As a result the check for `"set-cookie"` fails cause the actual name is `"Set-Cookie"`.
+However, in the Lambda runtime context, the `msg` is of type `io.vertx.core.http.impl.AssembledFullHttpResponse`, and its headers are an instance of `io.vertx.core.http.impl.headers.HeadersMultiMap`, which is case-insensitive and converts all header names to Camel-Kebab-Case. Thus, the check for `"set-cookie"` fails because the actual header name is `"Set-Cookie"`.
 
-To fix it it's sufficient to change the check to:
+## Solution
+
+Change the header name check to be case-insensitive:
 
 ```java
-if("set-cookie".equalsIgnoreCase(name)){
+if ("set-cookie".equalsIgnoreCase(name)) {
     responseBuilder.setCookies(allForName);
     continue;
 }
 ```
+
+## References
+- [StackOverflow: Returning multiple cookies](https://stackoverflow.com/a/73615532)
+- [API Gateway v2 Lambda integration payload format](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html)
+
+---
+
+*This bug report was generated from a minimal reproduction project: [example-bug-quarkus-aws-lambda-gateway-v2-multiple-cookies-broken](https://github.com/juliusz-cwiakalski/example-bug-quarkus-aws-lambda-gateway-v2-multiple-cookies-broken)*
