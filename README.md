@@ -117,11 +117,7 @@ To fix it it's sufficient to change the check to:
 
 ```java
 if("set-cookie".equalsIgnoreCase(name)){
-        responseBuilder.
-
-setCookies(allForName);
+    responseBuilder.setCookies(allForName);
     continue;
-            }
+}
 ```
-
-
